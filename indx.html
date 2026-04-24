@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ワクワク読書ログ - My Book Joy</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@300;400;700;900&display=swap');
+        
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            background-color: #fffaf0;
+            background-image: 
+                radial-gradient(at 0% 0%, hsla(28,100%,74%,0.15) 0, transparent 50%), 
+                radial-gradient(at 100% 0%, hsla(339,100%,74%,0.15) 0, transparent 50%),
+                url("data:image/svg+xml,%3Csvg width='20' height='20' viewBox='0 0 20 20' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='2' cy='2' r='1' fill='%23f97316' fill-opacity='0.05'/%3E%3C/svg%3E");
+            background-attachment: fixed;
+            color: #431407;
+            overflow-x: hidden;
+        }
+
+        .header-gradient {
+            background: linear-gradient(135deg, #f97316 0%, #ed64a6 50%, #9f7aea 100%);
+            position: relative;
+        }
+
+        .book-card {
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+            border: 2px solid transparent;
+            border-radius: 2.5rem;
+            box-shadow: 0 10px 20px -5px rgba(249, 115, 22, 0.1);
+            display: flex;
+            flex-direction: column;
+            min-height: 360px; /* バッジの高さを考慮して少し余裕を持たせる */
+        }
+
+        .book-card:hover {
+            transform: scale(1.03) rotate(1deg);
+            box-shadow: 0 40px 60px -15px rgba(236, 72, 153, 0.2);
+            background: #ffffff;
+            border-color: #f97316;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.5) rotate(-10deg); opacity: 0; }
+            70% { transform: scale(1.1) rotate(2deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0); opacity: 1; }
+        }
+        .new-entry {
+            animation: popIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .status-completed { border-bottom: 8px solid #f97316; }
+        .status-unread { border-bottom: 8px solid #cbd5e1; }
+        
+        .modal-overlay { transition: all 0.3s ease-out; }
+        .modal-content { 
+            transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+            max-height: 95vh;
+            border-radius: 3rem;
+        }
+
+        .btn-joy {
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            box-shadow: 0 10px 20px -5px rgba(249, 115, 22, 0.4), inset 0 -4px 0 rgba(0,0,0,0.15);
+        }
+        .btn-joy:active {
+            transform: translateY(2px);
+            box-shadow: 0 5px 10px -2px rgba(249, 115, 22, 0.4), inset 0 -1px 0 rgba(0,0,0,0.1);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #fff5f5; }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #fed7aa;
+            border-radius: 20px;
+        }
+
+        .edit-input {
+            @apply w-full bg-orange-50 border-2 border-orange-100 rounded-xl px-4 py-3 outline-none focus:border-orange-400 transition-all font-bold text-slate-800;
+        }
+
+        /* 感想吹き出しのスタイル修正 */
+        .review-bubble {
+            background: #fff;
+            border-radius: 1.5rem;
+            position: relative;
+            padding: 1.5rem 1rem 1rem 1rem;
+            margin-top: 2rem; /* バッジが上のテキストと重ならないよう広げる */
+            border: 2px solid #fff7ed;
+            font-size: 0.875rem;
+            line-height: 1.5;
+            color: #7c2d12;
+            font-style: italic;
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+        }
+        .review-label {
+            position: absolute;
+            top: -0.85rem; /* 見切れないよう位置を微調整 */
+            left: 1rem;
+            background: #f97316;
+            color: white;
+            font-size: 0.65rem;
+            font-weight: 900;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            box-shadow: 0 4px 6px -1px rgba(249, 115, 22, 0.3);
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-20">
+
+    <!-- Header -->
+    <header class="header-gradient text-white pt-20 pb-32 shadow-2xl overflow-hidden">
+        <div class="container mx-auto px-6 max-w-5xl relative z-10">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-10">
+                <div>
+                    <h1 class="text-6xl font-black flex items-center gap-6 tracking-tight drop-shadow-lg">
+                        <div class="bg-white p-4 rounded-[2rem] shadow-2xl rotate-3">
+                            <span class="text-5xl">📚</span>
+                        </div>
+                        My Book Joy
+                    </h1>
+                    <p class="text-orange-50 mt-6 font-bold text-xl opacity-90">読む、記録する、もっと好きになる！✨</p>
+                </div>
+                <div class="relative group">
+                    <div class="absolute -inset-1 bg-gradient-to-r from-yellow-400 to-red-500 rounded-full blur opacity-40 group-hover:opacity-100 transition duration-1000 group-hover:duration-200"></div>
+                    <div class="relative flex items-center bg-white/20 px-10 py-5 rounded-full backdrop-blur-3xl border border-white/30 shadow-2xl">
+                        <span class="text-sm font-black uppercase tracking-widest mr-4 text-orange-100">Collected</span>
+                        <span id="bookCount" class="text-5xl font-black italic">0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="absolute bottom-0 left-0 w-full leading-none">
+            <svg viewBox="0 0 1200 120" preserveAspectRatio="none" class="w-full h-[60px] fill-[#fffaf0]">
+                <path d="M0,0V46.29c47.79,22.2,103.59,32.17,158,28,70.36-5.37,136.33-33.31,206.8-37.5,73.84-4.36,147.54,16.88,218.2,35.26,69.27,18,138.3,24.88,209.4,13.08,36.15-6,69.85-17.84,104.45-29.34C989.49,25,1113-14.29,1200,52.47V0Z"></path>
+            </svg>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-6 max-w-5xl -mt-20 relative z-20">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-12">
+            <!-- Sidebar / Form -->
+            <aside class="lg:col-span-4">
+                <section class="bg-white rounded-[3rem] shadow-2xl p-10 border-4 border-orange-50 sticky top-8">
+                    <h2 class="text-3xl font-black text-orange-600 mb-10 flex items-center gap-4">
+                        <span class="text-3xl">✏️</span>
+                        記録する
+                    </h2>
+                    <form id="bookForm" class="space-y-8">
+                        <div class="relative">
+                            <label class="block text-xs font-black text-orange-300 uppercase tracking-widest mb-3 ml-6">タイトル</label>
+                            <input type="text" id="title" required class="w-full px-8 py-5 bg-orange-50/50 border-2 border-transparent rounded-full focus:border-orange-400 focus:bg-white outline-none transition-all placeholder:text-orange-200 font-bold" placeholder="何の本を読んだ？">
+                        </div>
+                        <div class="relative">
+                            <label class="block text-xs font-black text-orange-300 uppercase tracking-widest mb-3 ml-6">著者</label>
+                            <input type="text" id="author" class="w-full px-8 py-5 bg-orange-50/50 border-2 border-transparent rounded-full focus:border-orange-400 focus:bg-white outline-none transition-all placeholder:text-orange-200 font-bold" placeholder="だれが書いた？">
+                        </div>
+                        <div class="grid grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-xs font-black text-orange-300 uppercase tracking-widest mb-3 ml-6">ジャンル</label>
+                                <input type="text" id="genre" class="w-full px-6 py-5 bg-orange-50/50 border-2 border-transparent rounded-full focus:border-orange-400 focus:bg-white outline-none transition-all text-sm font-bold" placeholder="ジャンル">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-black text-orange-300 uppercase tracking-widest mb-3 ml-6">状態</label>
+                                <select id="status" class="w-full px-6 py-5 bg-orange-50/50 border-2 border-transparent rounded-full focus:border-orange-400 focus:bg-white outline-none transition-all cursor-pointer font-bold text-sm appearance-none text-center">
+                                    <option value="unread">📖 読み中</option>
+                                    <option value="completed">🎉 読了！</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div id="completedFields" class="hidden space-y-8 pt-8 border-t-4 border-orange-50 border-dotted">
+                            <div>
+                                <label class="block text-xs font-black text-orange-300 uppercase tracking-widest mb-3 ml-6">読み終わった日</label>
+                                <input type="date" id="finishDate" class="w-full px-8 py-5 bg-orange-50/50 border-2 border-transparent rounded-full focus:border-orange-400 focus:bg-white outline-none transition-all font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-black text-orange-300 uppercase tracking-widest mb-3 ml-6">ひとこと感想</label>
+                                <textarea id="review" rows="4" class="w-full px-8 py-6 bg-orange-50/50 border-2 border-transparent rounded-[2.5rem] focus:border-orange-400 focus:bg-white outline-none transition-all resize-none font-bold" placeholder="感想をどうぞ！"></textarea>
+                            </div>
+                        </div>
+
+                        <button type="submit" id="saveBtn" class="btn-joy w-full bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white font-black py-6 rounded-full active:scale-95 text-xl">
+                            本棚にならべる 🚀
+                        </button>
+                    </form>
+                </section>
+            </aside>
+
+            <!-- Main Content / List -->
+            <div class="lg:col-span-8 space-y-12">
+                <div class="relative group">
+                    <span class="absolute inset-y-0 left-0 pl-8 flex items-center text-orange-300">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </span>
+                    <input type="text" id="searchInput" class="w-full pl-20 pr-10 py-7 bg-white border-4 border-orange-50 rounded-full shadow-2xl focus:border-orange-200 outline-none transition-all text-2xl font-black placeholder:text-orange-100" placeholder="本をさがす...">
+                </div>
+
+                <div id="bookList" class="grid grid-cols-1 sm:grid-cols-2 gap-10"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Detail Modal -->
+    <div id="detailModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-8 opacity-0 pointer-events-none modal-overlay bg-orange-950/40 backdrop-blur-md">
+        <div class="bg-white w-full max-w-4xl shadow-2xl overflow-hidden modal-content transform scale-90 border-8 border-orange-50 flex flex-col">
+            <div class="relative h-24 md:h-32 bg-gradient-to-r from-orange-400 to-pink-500 shrink-0">
+                <div class="absolute inset-0 opacity-20" style="background-image: url('data:image/svg+xml,%3Csvg width=\'40\' height=\'40\' viewBox=\'0 0 40 40\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cpath d=\'M0 40a20 20 0 1 1 40 0H0z\' fill=\'%23ffffff\'/%3E%3C/svg%3E');"></div>
+                <button id="closeModal" class="absolute top-4 right-4 bg-white/20 hover:bg-white/40 text-white p-2 rounded-full transition-all z-10 backdrop-blur-xl border border-white/30">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            
+            <div class="px-6 md:px-16 pb-12 overflow-y-auto custom-scrollbar flex-1">
+                <div id="viewMode" class="-mt-8 md:-mt-12 relative z-10">
+                    <div id="modalCategory" class="inline-block px-6 py-2 bg-white text-orange-600 font-black rounded-full shadow-xl mb-6 border-4 border-orange-50 uppercase tracking-widest text-xs italic">GENRE</div>
+                    <div class="mb-8">
+                        <h2 id="modalTitle" class="text-3xl md:text-5xl font-black text-slate-800 mb-2 leading-tight"></h2>
+                        <p id="modalAuthor" class="text-xl text-orange-400 font-bold italic"></p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+                        <div id="modalStatusBadge" class="flex items-center gap-4 p-5 rounded-[2rem] bg-orange-50 border-2 border-orange-100/50"></div>
+                        <div id="modalFinishDateArea" class="flex items-center gap-4 p-5 rounded-[2rem] bg-pink-50 border-2 border-pink-100/50">
+                            <div class="bg-pink-500 p-3 text-white rounded-[1rem] shadow-md"><span class="text-xl">📅</span></div>
+                            <div>
+                                <p class="text-[10px] font-black text-pink-300 uppercase tracking-widest">Finished At</p>
+                                <p id="modalFinishDate" class="text-lg font-black text-pink-600"></p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="space-y-4">
+                        <div class="flex items-center gap-3 ml-2">
+                            <span class="text-xl">✍️</span>
+                            <p class="text-[10px] font-black text-orange-300 uppercase tracking-[0.2em]">Memories</p>
+                        </div>
+                        <div id="modalReview" class="text-slate-700 text-lg md:text-xl leading-relaxed italic bg-yellow-50/50 p-6 md:p-10 rounded-[2.5rem] border-4 border-yellow-100/50 min-h-[120px] shadow-inner relative">
+                            <span class="absolute top-4 left-4 text-4xl text-yellow-200 opacity-50 font-serif">“</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="editMode" class="hidden -mt-8 md:-mt-12 relative z-10 space-y-6">
+                    <div class="bg-white p-6 md:p-10 rounded-[2.5rem] border-4 border-orange-100 shadow-xl space-y-6">
+                        <h3 class="text-xl font-black text-orange-600 flex items-center gap-3"><span>✏️</span> 記録を直す</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-black text-orange-300 uppercase ml-2">タイトル</label>
+                                <input type="text" id="editTitle" class="edit-input">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-black text-orange-300 uppercase ml-2">著者</label>
+                                <input type="text" id="editAuthor" class="edit-input">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-black text-orange-300 uppercase ml-2">ジャンル</label>
+                                <input type="text" id="editGenre" class="edit-input">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-black text-orange-300 uppercase ml-2">状態</label>
+                                <select id="editStatus" class="edit-input cursor-pointer appearance-none text-center">
+                                    <option value="unread">📖 読み中</option>
+                                    <option value="completed">🎉 読了！</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="editCompletedFields" class="space-y-4 pt-4 border-t-2 border-orange-50 border-dotted">
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-black text-orange-300 uppercase ml-2">読み終わった日</label>
+                                <input type="date" id="editFinishDate" class="edit-input">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-black text-orange-300 uppercase ml-2">感想</label>
+                                <textarea id="editReview" rows="4" class="edit-input resize-none"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 md:px-16 py-6 md:py-8 bg-white border-t-8 border-orange-50 flex shrink-0">
+                <div id="viewFooter" class="flex w-full items-center justify-between gap-2 md:gap-4">
+                    <div class="flex items-center gap-1 md:gap-4">
+                        <button id="deleteBtnModal" class="flex items-center gap-2 text-red-300 hover:text-red-500 font-black transition-all p-3 rounded-full hover:bg-red-50">
+                            <span class="text-xl">🗑️</span>
+                            <span class="hidden sm:inline text-xs uppercase tracking-widest">削除</span>
+                        </button>
+                        <button id="editBtnModal" class="flex items-center gap-2 text-orange-400 hover:text-orange-600 font-black transition-all p-3 rounded-full hover:bg-orange-50">
+                            <span class="text-xl">✏️</span>
+                            <span class="hidden sm:inline text-xs uppercase tracking-widest">修正</span>
+                        </button>
+                    </div>
+                    <button onclick="hideModal()" class="px-8 md:px-12 py-4 bg-slate-900 text-white rounded-full font-black shadow-xl hover:bg-black transition-all text-sm italic tracking-widest">
+                        閉じる
+                    </button>
+                </div>
+                <div id="editFooter" class="hidden w-full flex items-center justify-end gap-4">
+                    <button onclick="toggleEditMode(false)" class="text-slate-400 hover:text-slate-600 font-black text-sm p-4">やめる</button>
+                    <button id="saveEditBtn" class="px-10 md:px-16 py-4 bg-gradient-to-r from-orange-500 to-pink-500 text-white rounded-full font-black shadow-xl hover:scale-105 transition-all text-sm italic tracking-widest">保存する 💾</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-8 left-1/2 -translate-x-1/2 md:left-auto md:right-8 md:translate-x-0 bg-white text-orange-600 px-8 py-5 rounded-full shadow-2xl transition-all duration-500 opacity-0 translate-y-10 pointer-events-none flex items-center gap-4 z-[100] border-2 border-orange-100">
+        <div class="bg-orange-500 p-2 rounded-full text-white">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+            </svg>
+        </div>
+        <span id="toastMessage" class="font-black text-lg italic"></span>
+    </div>
+
+    <script>
+        let books = JSON.parse(localStorage.getItem('myBookLogs')) || [];
+        let currentEditingId = null;
+        
+        function init() {
+            renderBooks();
+            document.getElementById('status').addEventListener('change', (e) => {
+                document.getElementById('completedFields').classList.toggle('hidden', e.target.value !== 'completed');
+            });
+            document.getElementById('editStatus').addEventListener('change', (e) => {
+                document.getElementById('editCompletedFields').classList.toggle('hidden', e.target.value !== 'completed');
+            });
+            document.getElementById('bookForm').addEventListener('submit', handleAddBook);
+            document.getElementById('searchInput').addEventListener('input', renderBooks);
+            document.getElementById('closeModal').onclick = hideModal;
+            document.getElementById('detailModal').onclick = (e) => { if(e.target === document.getElementById('detailModal')) hideModal(); };
+            document.getElementById('editBtnModal').onclick = () => toggleEditMode(true);
+            document.getElementById('saveEditBtn').onclick = handleSaveEdit;
+            document.getElementById('finishDate').valueAsDate = new Date();
+        }
+
+        function handleAddBook(e) {
+            e.preventDefault();
+            const title = document.getElementById('title').value;
+            const author = document.getElementById('author').value || '著者不明';
+            const genre = document.getElementById('genre').value || '不明';
+            const status = document.getElementById('status').value;
+            const finishDate = status === 'completed' ? document.getElementById('finishDate').value : '';
+            const review = status === 'completed' ? document.getElementById('review').value : '';
+
+            const newBook = { id: Date.now(), title, author, genre, status, finishDate, review, isNew: true };
+            books.unshift(newBook);
+            saveAndRender();
+            showToast('本棚に並べたよ！🌟');
+            document.getElementById('bookForm').reset();
+            document.getElementById('completedFields').classList.add('hidden');
+            document.getElementById('finishDate').valueAsDate = new Date();
+        }
+
+        function toggleEditMode(isEdit) {
+            const viewMode = document.getElementById('viewMode');
+            const editMode = document.getElementById('editMode');
+            const viewFooter = document.getElementById('viewFooter');
+            const editFooter = document.getElementById('editFooter');
+
+            if (isEdit) {
+                const b = books.find(book => book.id === currentEditingId);
+                if (!b) return;
+                document.getElementById('editTitle').value = b.title;
+                document.getElementById('editAuthor').value = b.author;
+                document.getElementById('editGenre').value = b.genre;
+                document.getElementById('editStatus').value = b.status;
+                document.getElementById('editFinishDate').value = b.finishDate;
+                document.getElementById('editReview').value = b.review;
+                document.getElementById('editCompletedFields').classList.toggle('hidden', b.status !== 'completed');
+                viewMode.classList.add('hidden');
+                viewFooter.classList.add('hidden');
+                editMode.classList.remove('hidden');
+                editFooter.classList.remove('hidden');
+            } else {
+                viewMode.classList.remove('hidden');
+                viewFooter.classList.remove('hidden');
+                editMode.classList.add('hidden');
+                editFooter.classList.add('hidden');
+            }
+        }
+
+        function handleSaveEdit() {
+            const bIndex = books.findIndex(book => book.id === currentEditingId);
+            if (bIndex === -1) return;
+            const status = document.getElementById('editStatus').value;
+            books[bIndex] = {
+                ...books[bIndex],
+                title: document.getElementById('editTitle').value,
+                author: document.getElementById('editAuthor').value,
+                genre: document.getElementById('editGenre').value,
+                status: status,
+                finishDate: status === 'completed' ? document.getElementById('editFinishDate').value : '',
+                review: status === 'completed' ? document.getElementById('editReview').value : ''
+            };
+            saveAndRender();
+            showToast('記録を更新したよ！✒️');
+            showDetail(currentEditingId);
+            toggleEditMode(false);
+        }
+
+        function deleteBook(id) {
+            if (confirm('この記録を消してもいい？')) {
+                books = books.filter(b => b.id !== id);
+                saveAndRender();
+                showToast('削除しました！👋');
+                hideModal();
+            }
+        }
+
+        function saveAndRender() {
+            localStorage.setItem('myBookLogs', JSON.stringify(books.map(b => ({...b, isNew: false}))));
+            renderBooks();
+        }
+
+        function renderBooks() {
+            const term = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = books.filter(b => 
+                b.title.toLowerCase().includes(term) || b.author.toLowerCase().includes(term)
+            );
+            document.getElementById('bookCount').textContent = filtered.length;
+            const container = document.getElementById('bookList');
+            container.innerHTML = '';
+            filtered.forEach(book => {
+                const card = document.createElement('div');
+                card.className = `book-card p-8 ${book.status === 'completed' ? 'status-completed' : 'status-unread'} ${book.isNew ? 'new-entry' : ''}`;
+                card.onclick = () => showDetail(book.id);
+                const reviewText = book.status === 'completed' 
+                    ? (book.review ? escapeHtml(book.review) : '読了おめでとう！🎉') 
+                    : 'いま読んでいるところです...📖';
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-4">
+                        <span class="px-3 py-1 bg-orange-100 text-orange-600 text-[8px] font-black rounded-full uppercase tracking-widest border border-orange-200">${escapeHtml(book.genre)}</span>
+                        ${book.status === 'completed' ? '<span class="text-lg">🎖️</span>' : '<span class="text-lg">⏳</span>'}
+                    </div>
+                    <div class="shrink-0">
+                        <h3 class="text-xl font-black text-slate-800 line-clamp-2 leading-tight mb-1">${escapeHtml(book.title)}</h3>
+                        <p class="text-orange-300 font-bold italic text-xs">by ${escapeHtml(book.author)}</p>
+                    </div>
+                    <!-- 感想吹き出しエリア -->
+                    <div class="review-bubble">
+                        <span class="review-label">感想</span>
+                        <p class="line-clamp-3 w-full">${reviewText}</p>
+                    </div>
+                    <div class="flex items-center justify-between mt-4 pt-4 border-t border-orange-50 border-dashed shrink-0">
+                        <span class="text-[8px] font-black text-orange-200 uppercase tracking-widest font-mono">
+                            ${book.status === 'completed' ? formatDate(book.finishDate) : 'ENJOYING'}
+                        </span>
+                        <div class="text-orange-400 font-black text-[9px] uppercase tracking-widest">Tap to Edit ✨</div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function showDetail(id) {
+            currentEditingId = id;
+            const b = books.find(book => book.id === id);
+            if (!b) return;
+            toggleEditMode(false);
+            document.getElementById('modalTitle').textContent = b.title;
+            document.getElementById('modalAuthor').textContent = `Written by ${b.author}`;
+            document.getElementById('modalCategory').textContent = b.genre;
+            document.getElementById('modalReview').textContent = b.review || '感想はまだないよ！✏️';
+            const badge = document.getElementById('modalStatusBadge');
+            if (b.status === 'completed') {
+                document.getElementById('modalFinishDateArea').style.display = 'flex';
+                document.getElementById('modalFinishDate').textContent = formatDate(b.finishDate);
+                badge.innerHTML = `<div class="bg-orange-500 p-3 rounded-[0.8rem] text-white shadow-md"><span class="text-xl">🏆</span></div><div><p class="text-[10px] font-black text-orange-300 tracking-widest uppercase">Status</p><p class="font-black text-orange-600 text-lg italic">読了！</p></div>`;
+            } else {
+                document.getElementById('modalFinishDateArea').style.display = 'none';
+                badge.innerHTML = `<div class="bg-slate-100 p-3 rounded-[0.8rem] text-slate-400"><span class="text-xl">📖</span></div><div><p class="text-[10px] font-black text-slate-300 tracking-widest uppercase">Status</p><p class="font-black text-slate-500 text-lg italic">読書中...</p></div>`;
+            }
+            document.getElementById('deleteBtnModal').onclick = () => deleteBook(id);
+            document.getElementById('detailModal').classList.remove('opacity-0', 'pointer-events-none');
+            document.getElementById('detailModal').querySelector('.modal-content').classList.remove('scale-90');
+        }
+
+        function hideModal() {
+            document.getElementById('detailModal').classList.add('opacity-0', 'pointer-events-none');
+            document.getElementById('detailModal').querySelector('.modal-content').classList.add('scale-90');
+            currentEditingId = null;
+        }
+
+        function formatDate(d) { return d ? d.replace(/-/g, '/') : '-'; }
+        function escapeHtml(s) { const div = document.createElement('div'); div.textContent = s; return div.innerHTML; }
+        function showToast(m) {
+            const t = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = m;
+            t.classList.replace('opacity-0', 'opacity-100');
+            t.classList.replace('translate-y-10', 'translate-y-0');
+            setTimeout(() => {
+                t.classList.replace('opacity-100', 'opacity-0');
+                t.classList.replace('translate-y-0', 'translate-y-10');
+            }, 3000);
+        }
+
+        init();
+    </script>
+</body>
+</html>
